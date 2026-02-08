@@ -1,0 +1,2848 @@
+<!doctype html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Gerador de Propostas (PDF)</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Playfair+Display:wght@400;600;800&display=swap"
+        rel="stylesheet">
+
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+
+    <style>
+        :root {
+            --bg: #07070a;
+            --bg2: #0a0b10;
+            --line: rgba(255, 255, 255, .10);
+            --txt: #f2f5ff;
+            --muted: rgba(242, 245, 255, .68);
+            --radius: 20px;
+            --shadow: 0 30px 120px rgba(0, 0, 0, .75);
+            --font-ui: "Inter", system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+            --font-title: "Playfair Display", serif;
+
+            /* PDF vars */
+            --pdf-text: #111111;
+            --pdf-bg: #ffffff;
+            --pdf-body: #ffffff;
+            --pdf-block: #f3f3f5;
+            --pdf-divider: rgba(0, 0, 0, .10);
+            --pdf-card: rgba(255, 255, 255, .55);
+            --pdf-valid: #b1003a;
+            --pdf-font-title: "Playfair Display";
+            --pdf-font-body: "Inter";
+
+            /* compact toggles */
+            --about-photo-min: 150px;
+            --about-card-min: 150px;
+            --about-gap: 12px;
+            --about-padding: 12px;
+            --about-title: 16px;
+            --about-text: 12.8px;
+
+            /* fillers */
+            --fill-gap: 10px;
+            --fill-card: rgba(0, 0, 0, .04);
+            --fill-border: rgba(0, 0, 0, .10);
+            --fill-title: 13px;
+            --fill-text: 12.5px;
+        }
+
+        .ultraCompact {
+            --about-photo-min: 120px;
+            --about-card-min: 120px;
+            --about-gap: 10px;
+            --about-padding: 10px;
+            --about-title: 15px;
+            --about-text: 12.2px;
+
+            --fill-gap: 8px;
+            --fill-title: 12.6px;
+            --fill-text: 12px;
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        html,
+        body {
+            height: 100%
+        }
+
+        body {
+            margin: 0;
+            font-family: var(--font-ui);
+            color: var(--txt);
+            background:
+                radial-gradient(900px 700px at 15% 10%, rgba(106, 228, 255, .18), transparent 60%),
+                radial-gradient(900px 700px at 85% 15%, rgba(165, 107, 255, .16), transparent 60%),
+                radial-gradient(1000px 800px at 50% 100%, rgba(51, 214, 159, .10), transparent 65%),
+                linear-gradient(180deg, var(--bg), var(--bg2));
+            overflow-x: hidden;
+        }
+
+        .fx {
+            position: fixed;
+            inset: -20%;
+            pointer-events: none;
+            background:
+                radial-gradient(circle at 20% 30%, rgba(106, 228, 255, .14), transparent 28%),
+                radial-gradient(circle at 70% 40%, rgba(165, 107, 255, .12), transparent 30%),
+                radial-gradient(circle at 40% 80%, rgba(51, 214, 159, .10), transparent 30%),
+                radial-gradient(circle at 80% 85%, rgba(255, 255, 255, .06), transparent 28%);
+            filter: blur(14px);
+            opacity: .9;
+            animation: drift 10s ease-in-out infinite alternate;
+        }
+
+        @keyframes drift {
+            from {
+                transform: translate3d(-1.2%, -1.2%, 0) scale(1.02)
+            }
+
+            to {
+                transform: translate3d(1.2%, 1.2%, 0) scale(1.05)
+            }
+        }
+
+        .wrap {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 22px
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 16px;
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            background: rgba(0, 0, 0, .30);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(14px);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px
+        }
+
+        .logo {
+            width: 42px;
+            height: 42px;
+            border-radius: 14px;
+            background:
+                radial-gradient(circle at 30% 30%, rgba(106, 228, 255, .9), transparent 55%),
+                radial-gradient(circle at 70% 70%, rgba(165, 107, 255, .85), transparent 55%),
+                rgba(255, 255, 255, .08);
+            border: 1px solid rgba(255, 255, 255, .12);
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 18px 60px rgba(0, 0, 0, .55);
+        }
+
+        .logo:after {
+            content: "";
+            position: absolute;
+            inset: -55%;
+            background: linear-gradient(60deg, transparent 35%, rgba(255, 255, 255, .16), transparent 65%);
+            transform: rotate(12deg) translateX(-35%);
+            animation: shine 5.2s linear infinite;
+        }
+
+        @keyframes shine {
+            to {
+                transform: rotate(12deg) translateX(35%)
+            }
+        }
+
+        .brand h1 {
+            margin: 0;
+            font-size: 14px;
+            font-weight: 900;
+            letter-spacing: .2px
+        }
+
+        .brand p {
+            margin: 0;
+            font-size: 12px;
+            color: var(--muted)
+        }
+
+        .actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap
+        }
+
+        .chip {
+            font-size: 12px;
+            color: var(--muted);
+            border: 1px solid var(--line);
+            padding: 8px 10px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, .04);
+        }
+
+        .btn {
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, .05);
+            color: var(--txt);
+            padding: 10px 12px;
+            border-radius: 14px;
+            cursor: pointer;
+            font-weight: 800;
+            transition: .18s transform, .18s filter, .18s background;
+            user-select: none;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.08)
+        }
+
+        .btn.primary {
+            background: linear-gradient(135deg, rgba(106, 228, 255, .18), rgba(165, 107, 255, .16));
+            border-color: rgba(255, 255, 255, .16);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn.primary:after {
+            content: "";
+            position: absolute;
+            inset: -40%;
+            background: linear-gradient(60deg, transparent 35%, rgba(255, 255, 255, .22), transparent 65%);
+            transform: translateX(-35%) rotate(12deg);
+            animation: btnshine 2.8s linear infinite;
+            pointer-events: none;
+        }
+
+        @keyframes btnshine {
+            to {
+                transform: translateX(35%) rotate(12deg);
+            }
+        }
+
+        .btn.ok {
+            background: rgba(51, 214, 159, .14);
+            border-color: rgba(51, 214, 159, .30)
+        }
+
+        .btn.danger {
+            background: rgba(255, 77, 109, .14);
+            border-color: rgba(255, 77, 109, .30)
+        }
+
+        .btn.small {
+            padding: 8px 10px;
+            border-radius: 12px;
+            font-size: 12px
+        }
+
+        .hidden {
+            display: none !important
+        }
+
+        label {
+            font-size: 12px;
+            color: var(--muted)
+        }
+
+        input,
+        select,
+        textarea {
+            width: 100%;
+            padding: 12px 12px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, .12);
+            background: rgba(0, 0, 0, .26);
+            color: var(--txt);
+            outline: none;
+            font-family: var(--font-ui);
+        }
+
+        textarea {
+            min-height: 96px;
+            resize: vertical
+        }
+
+        input:focus,
+        select:focus,
+        textarea:focus {
+            border-color: rgba(106, 228, 255, .32);
+            box-shadow: 0 0 0 4px rgba(106, 228, 255, .08);
+        }
+
+        /* calendário visível no escuro */
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            filter: invert(1) brightness(1.25);
+            opacity: 1;
+            cursor: pointer;
+        }
+
+        /* ---------- Login ---------- */
+        .loginScene {
+            min-height: calc(100vh - 78px);
+            display: grid;
+            place-items: center;
+            padding: 26px 12px;
+        }
+
+        .tilt {
+            width: min(560px, 96vw);
+            perspective: 1200px;
+            transform-style: preserve-3d;
+        }
+
+        .loginBox {
+            transform-style: preserve-3d;
+            border-radius: 26px;
+            background:
+                radial-gradient(900px 500px at 14% 10%, rgba(106, 228, 255, .14), transparent 55%),
+                radial-gradient(900px 520px at 90% 20%, rgba(165, 107, 255, .12), transparent 55%),
+                rgba(0, 0, 0, .42);
+            background-size: 120% 120%;
+            transition: background-position .08s linear;
+            box-shadow: 0 50px 160px rgba(0, 0, 0, .80);
+            backdrop-filter: blur(18px);
+            overflow: hidden;
+            position: relative;
+            border: 1px solid rgba(255, 255, 255, .12);
+            animation: floaty 4.5s ease-in-out infinite;
+        }
+
+        @keyframes floaty {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-6px);
+            }
+        }
+
+        .loginBox:before {
+            content: "";
+            position: absolute;
+            inset: -3px;
+            background: conic-gradient(from 180deg, rgba(106, 228, 255, .35), rgba(165, 107, 255, .32), rgba(51, 214, 159, .26), rgba(106, 228, 255, .35));
+            filter: blur(26px);
+            opacity: .35;
+            z-index: 0;
+            pointer-events: none;
+            animation: spin 6s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg)
+            }
+        }
+
+        .loginBox:after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .02));
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .loginBox>* {
+            position: relative;
+            z-index: 1;
+        }
+
+        .loginInner {
+            padding: 22px
+        }
+
+        .loginHead {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, .10);
+        }
+
+        .loginHead h2 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 950;
+            letter-spacing: .2px
+        }
+
+        .by {
+            font-size: 12px;
+            color: var(--muted);
+            padding: 8px 10px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, .12);
+            background: rgba(0, 0, 0, .25);
+            transform: translateZ(24px);
+        }
+
+        .hero {
+            margin-top: 14px;
+            padding: 14px;
+            border-radius: 18px;
+            border: 1px solid rgba(255, 255, 255, .10);
+            background: rgba(0, 0, 0, .22);
+            transform: translateZ(18px);
+        }
+
+        .hero .t {
+            font-family: var(--font-title);
+            font-weight: 900;
+            font-size: 24px;
+            margin: 0 0 6px;
+            letter-spacing: .2px;
+        }
+
+        .hero .s {
+            margin: 0;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.6
+        }
+
+        .row {
+            display: grid;
+            gap: 10px;
+            margin-top: 12px
+        }
+
+        .loginBtns {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 12px
+        }
+
+        .miniNote {
+            margin-top: 10px;
+            color: rgba(242, 245, 255, .55);
+            font-size: 12px;
+            line-height: 1.5
+        }
+
+        /* ---------- App Layout ---------- */
+        .grid {
+            display: grid;
+            gap: 16px;
+            grid-template-columns: 390px 1fr;
+            margin-top: 16px;
+        }
+
+        @media (max-width: 980px) {
+            .grid {
+                grid-template-columns: 1fr
+            }
+        }
+
+        .card {
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            background: rgba(0, 0, 0, .30);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(14px);
+            overflow: hidden;
+        }
+
+        .card .hd {
+            padding: 16px 16px 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, .10);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px
+        }
+
+        .card .hd h2 {
+            margin: 0;
+            font-size: 14px;
+            font-weight: 950
+        }
+
+        .card .hd p {
+            margin: 6px 0 0;
+            color: var(--muted);
+            font-size: 12px
+        }
+
+        .card .bd {
+            padding: 16px
+        }
+
+        .pillTabs {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap
+        }
+
+        .tab {
+            font-size: 12px;
+            padding: 8px 10px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, .12);
+            background: rgba(255, 255, 255, .04);
+            cursor: pointer;
+            user-select: none;
+            font-weight: 900;
+            color: rgba(242, 245, 255, .96);
+        }
+
+        .tab.active {
+            background: linear-gradient(135deg, rgba(106, 228, 255, .14), rgba(165, 107, 255, .12));
+            border-color: rgba(255, 255, 255, .18);
+            color: #ffffff;
+        }
+
+        .twoCols {
+            display: grid;
+            gap: 12px;
+            grid-template-columns: 1fr 1fr
+        }
+
+        @media(max-width:980px) {
+            .twoCols {
+                grid-template-columns: 1fr
+            }
+        }
+
+        .sep {
+            height: 1px;
+            background: rgba(255, 255, 255, .10);
+            margin: 14px 0
+        }
+
+        .hint {
+            font-size: 12px;
+            color: var(--muted);
+            margin-top: 8px;
+            line-height: 1.4
+        }
+
+        .checkRow {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border: 1px solid rgba(255, 255, 255, .10);
+            border-radius: 16px;
+            background: rgba(0, 0, 0, .22);
+        }
+
+        .checkRow input {
+            width: auto;
+            margin: 0
+        }
+
+        .checkRow b {
+            font-size: 12px
+        }
+
+        .checkRow span {
+            font-size: 12px;
+            color: rgba(242, 245, 255, .72)
+        }
+
+        .presetGrid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .presetBtn {
+            text-align: left;
+            padding: 10px 12px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, .16);
+            background: rgba(255, 255, 255, .06);
+            cursor: pointer;
+            transition: .18s transform, .18s filter;
+        }
+
+        .presetBtn:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.12)
+        }
+
+        .presetBtn b {
+            display: block;
+            font-size: 12px;
+            color: rgba(255, 255, 255, .96)
+        }
+
+        .presetBtn span {
+            display: block;
+            margin-top: 4px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, .82)
+        }
+
+        .miniBadge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: rgba(242, 245, 255, .90);
+            border: 1px solid rgba(255, 255, 255, .12);
+            padding: 8px 10px;
+            border-radius: 999px;
+            background: rgba(0, 0, 0, .22);
+        }
+
+        /* ---------- Preview paginado ---------- */
+        .previewWrap {
+            padding: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        #previewPages {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            align-items: center;
+            width: 100%;
+        }
+
+        .a4 {
+            width: 794px;
+            min-height: 1123px;
+            height: 1123px;
+            background: var(--pdf-body);
+            color: var(--pdf-text);
+            border-radius: 16px;
+            box-shadow: 0 30px 120px rgba(0, 0, 0, .45);
+            overflow: visible;
+            /* preview não corta */
+            transform-origin: top center;
+            display: flex;
+            flex-direction: column;
+        }
+
+        @media(max-width:980px) {
+            .a4 {
+                width: 100%
+            }
+        }
+
+        .pageInner {
+            display: flex;
+            flex-direction: column;
+            flex: 1 1 auto;
+            min-height: 0;
+        }
+
+        .contentScale {
+            transform-origin: top left;
+        }
+
+        .a4 .header {
+            padding: 34px 34px 18px;
+            background: var(--pdf-bg);
+            color: var(--pdf-text);
+            border-bottom: 1px solid var(--pdf-divider);
+            position: relative;
+            flex: 0 0 auto;
+        }
+
+        .a4 .badgeTheme {
+            position: absolute;
+            right: 24px;
+            top: 22px;
+            padding: 8px 10px;
+            border-radius: 999px;
+            background: rgba(0, 0, 0, .06);
+            border: 1px solid rgba(0, 0, 0, .10);
+            font-size: 12px;
+            color: var(--pdf-text);
+        }
+
+        .a4 .title {
+            margin: 0;
+            font-family: var(--pdf-font-title, "Playfair Display", serif);
+            font-size: 34px;
+            letter-spacing: .2px;
+            line-height: 1.1;
+            color: var(--pdf-text);
+        }
+
+        .a4 .subtitle {
+            margin: 10px 0 0;
+            font-size: 13px;
+            opacity: .90;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+            color: var(--pdf-text);
+        }
+
+        .a4 .subchip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            border-radius: 999px;
+            background: rgba(0, 0, 0, .05);
+            border: 1px solid rgba(0, 0, 0, .10);
+            font-size: 12px;
+            color: var(--pdf-text);
+        }
+
+        #pvValid {
+            color: var(--pdf-valid);
+            font-weight: 900;
+        }
+
+        .a4 .content {
+            padding: 26px 34px 34px;
+            background: var(--pdf-body);
+            color: var(--pdf-text);
+            font-family: var(--pdf-font-body, "Inter", sans-serif);
+        }
+
+        .a4 .block {
+            margin: 16px 0 0;
+            padding: 16px;
+            border-radius: 16px;
+            background: var(--pdf-block);
+            border: 1px solid rgba(0, 0, 0, .06);
+            color: var(--pdf-text);
+        }
+
+        .a4 h3 {
+            margin: 0 0 10px;
+            font-size: 14px;
+            letter-spacing: .2px;
+            text-transform: uppercase;
+            opacity: .85;
+            color: var(--pdf-text);
+        }
+
+        .a4 p {
+            margin: 0;
+            font-size: 14px;
+            line-height: 1.6;
+            color: var(--pdf-text);
+        }
+
+        .introGrid {
+            display: grid;
+            grid-template-columns: 1.15fr .85fr;
+            gap: 14px;
+            align-items: stretch;
+        }
+
+        .introText {
+            min-height: 190px;
+        }
+
+        .introPhoto {
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid rgba(0, 0, 0, .10);
+            background: rgba(0, 0, 0, .04);
+            min-height: 190px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .introPhoto img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block
+        }
+
+        .introPhoto .ph {
+            font-size: 12px;
+            opacity: .65;
+            padding: 10px;
+            text-align: center;
+            color: var(--pdf-text);
+        }
+
+        .payList {
+            display: grid;
+            gap: 10px;
+        }
+
+        .payItem {
+            padding: 12px 14px;
+            border-radius: 16px;
+            background: rgba(0, 0, 0, .04);
+            border: 1px solid rgba(0, 0, 0, .10);
+            color: var(--pdf-text);
+        }
+
+        .payItem b {
+            display: block;
+            font-size: 14px;
+            margin-bottom: 6px;
+            color: var(--pdf-text)
+        }
+
+        .payItem p {
+            font-size: 13px;
+            opacity: .95;
+            color: var(--pdf-text)
+        }
+
+        .aboutGrid {
+            display: grid;
+            gap: 14px;
+        }
+
+        .pair {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: var(--about-gap);
+            align-items: stretch;
+        }
+
+        .pair.reverse .pairPhoto {
+            order: 2;
+        }
+
+        .pair.reverse .pairText {
+            order: 1;
+        }
+
+        .pairPhoto {
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid rgba(0, 0, 0, .10);
+            background: rgba(0, 0, 0, .04);
+            min-height: var(--about-photo-min);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .pairPhoto img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block
+        }
+
+        .pairPhoto .ph {
+            font-size: 12px;
+            opacity: .65;
+            padding: 10px;
+            text-align: center;
+            color: var(--pdf-text);
+        }
+
+        .pairText {
+            border-radius: 16px;
+            border: 1px solid rgba(0, 0, 0, .06);
+            background: var(--pdf-card);
+            padding: var(--about-padding);
+            min-height: var(--about-card-min);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 8px;
+            color: var(--pdf-text);
+        }
+
+        .pairTitle {
+            font-family: var(--pdf-font-title, "Playfair Display", serif);
+            font-weight: 800;
+            font-size: var(--about-title);
+            margin: 0;
+            line-height: 1.1;
+            color: var(--pdf-text);
+        }
+
+        .pairDesc {
+            margin: 0;
+            font-size: var(--about-text);
+            line-height: 1.55;
+            opacity: .95;
+            color: var(--pdf-text);
+            white-space: pre-wrap;
+        }
+
+        /* --------- Fillers (pra preencher espaço vazio sem fugir do padrão) --------- */
+        .fillGrid {
+            display: grid;
+            gap: var(--fill-gap);
+        }
+
+        .fillCards {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: var(--fill-gap);
+        }
+
+        .fillCard {
+            padding: 12px 12px;
+            border-radius: 16px;
+            background: var(--fill-card);
+            border: 1px solid var(--fill-border);
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+            color: var(--pdf-text);
+        }
+
+        .fillIcon {
+            width: 34px;
+            height: 34px;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, .06);
+            border: 1px solid rgba(0, 0, 0, .12);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex: 0 0 auto;
+        }
+
+        .fillCard b {
+            display: block;
+            font-size: var(--fill-title);
+            margin: 0 0 4px;
+            color: var(--pdf-text)
+        }
+
+        .fillCard span {
+            display: block;
+            font-size: var(--fill-text);
+            opacity: .90;
+            line-height: 1.35;
+            color: var(--pdf-text)
+        }
+
+        .timeline {
+            display: grid;
+            gap: 10px;
+        }
+
+        .step {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+            padding: 10px 12px;
+            border-radius: 16px;
+            background: rgba(0, 0, 0, .04);
+            border: 1px solid rgba(0, 0, 0, .10);
+            color: var(--pdf-text);
+        }
+
+        .dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 999px;
+            background: rgba(0, 0, 0, .14);
+            border: 1px solid rgba(0, 0, 0, .18);
+            margin-top: 3px;
+            flex: 0 0 auto;
+        }
+
+        .step b {
+            display: block;
+            font-size: 13px;
+            margin: 0 0 2px;
+            color: var(--pdf-text)
+        }
+
+        .step span {
+            display: block;
+            font-size: 12.5px;
+            opacity: .90;
+            color: var(--pdf-text)
+        }
+
+        .quotes {
+            display: grid;
+            gap: 10px;
+        }
+
+        .quote {
+            padding: 12px 14px;
+            border-radius: 16px;
+            background: rgba(0, 0, 0, .04);
+            border: 1px solid rgba(0, 0, 0, .10);
+            color: var(--pdf-text);
+        }
+
+        .quote p {
+            font-size: 12.8px;
+            line-height: 1.5;
+            opacity: .95;
+            color: var(--pdf-text)
+        }
+
+        .quote b {
+            display: block;
+            margin-top: 8px;
+            font-size: 12px;
+            opacity: .85;
+            color: var(--pdf-text)
+        }
+
+        .noteBox {
+            padding: 12px 14px;
+            border-radius: 16px;
+            background: rgba(0, 0, 0, .04);
+            border: 1px solid rgba(0, 0, 0, .10);
+            color: var(--pdf-text);
+        }
+
+        .noteBox ul {
+            margin: 8px 0 0;
+            padding-left: 18px
+        }
+
+        .noteBox li {
+            font-size: 12.6px;
+            line-height: 1.5;
+            opacity: .92
+        }
+
+        .noteCta {
+            margin-top: 10px;
+            padding: 10px 12px;
+            border-radius: 16px;
+            border: 1px solid rgba(0, 0, 0, .12);
+            background: rgba(0, 0, 0, .06);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 12.5px;
+        }
+
+        .noteCta b {
+            font-size: 12.5px
+        }
+
+        .a4 .footer {
+            padding: 16px 34px;
+            border-top: 1px solid var(--pdf-divider);
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 12px;
+            font-size: 12px;
+            opacity: .90;
+            background: var(--pdf-body);
+            color: var(--pdf-text);
+            flex: 0 0 auto;
+        }
+
+        .tag {
+            padding: 6px 10px;
+            border-radius: 999px;
+            border: 1px solid rgba(0, 0, 0, .12);
+            background: rgba(0, 0, 0, .04);
+            font-size: 12px;
+            display: inline-flex;
+            gap: 8px;
+            align-items: center;
+            color: var(--pdf-text);
+        }
+
+        .toast {
+            position: fixed;
+            right: 16px;
+            bottom: 16px;
+            padding: 12px 14px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, .12);
+            background: rgba(0, 0, 0, .72);
+            color: var(--txt);
+            box-shadow: var(--shadow);
+            font-size: 13px;
+            display: none;
+            max-width: min(520px, 92vw);
+            z-index: 9999;
+            backdrop-filter: blur(10px);
+        }
+
+        .toast.show {
+            display: block;
+            animation: pop .18s ease-out
+        }
+
+        @keyframes pop {
+            from {
+                transform: translateY(6px);
+                opacity: .2
+            }
+
+            to {
+                transform: translateY(0);
+                opacity: 1
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="fx"></div>
+
+    <div class="wrap">
+        <div class="topbar">
+            <div class="brand">
+                <div class="logo"></div>
+                <div>
+                    <h1>Gerador de Propostas em PDF</h1>
+                    <p>Premium Dark • animações 3D • desenvolvido por @sr_wandersson (não vai pro PDF)</p>
+                </div>
+            </div>
+            <div class="actions">
+                <div class="chip" id="chipUser">Deslogado</div>
+                <button class="btn small hidden" id="btnLogout">Sair</button>
+            </div>
+        </div>
+
+        <!-- LOGIN -->
+        <section id="viewLogin" class="loginScene">
+            <div class="tilt" id="tilt">
+                <div class="loginBox" id="loginBox">
+                    <div class="loginInner">
+                        <div class="loginHead">
+                            <h2>Login</h2>
+                            <div class="by">desenvolvido por <strong>@sr_wandersson</strong></div>
+                        </div>
+
+                        <div class="hero">
+                            <p class="t">Propostas editáveis em minutos.</p>
+                            <p class="s">Tema • fotos • textos • cores • exportar em PDF</p>
+                        </div>
+
+                        <div class="row">
+                            <div>
+                                <label>Usuário</label>
+                                <input id="loginUser" autocomplete="username" placeholder="Digite seu usuário" />
+                            </div>
+                            <div>
+                                <label>Senha</label>
+                                <input id="loginPass" type="password" autocomplete="current-password"
+                                    placeholder="Digite sua senha" />
+                            </div>
+                        </div>
+
+                        <div class="loginBtns">
+                            <button class="btn primary" id="btnLogin">Entrar</button>
+                        </div>
+
+                        <div class="miniNote">Usuários ficam no código. Não aparece no PDF.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- APP -->
+        <section id="viewApp" class="hidden">
+            <div class="grid">
+
+                <!-- LEFT -->
+                <div class="card">
+                    <div class="hd">
+                        <div>
+                            <h2>Painel</h2>
+                            <p>Edite e exporte a proposta</p>
+                        </div>
+                        <div class="pillTabs">
+                            <div class="tab active" data-tab="editor">Editor</div>
+                            <div class="tab" data-tab="design">Design</div>
+                        </div>
+                    </div>
+
+                    <div class="bd" id="panelEditor">
+                        <div class="twoCols">
+                            <div>
+                                <label>Tema</label>
+                                <select id="theme">
+                                    <option value="Casamento">Casamento</option>
+                                    <option value="15 Anos">15 Anos</option>
+                                    <option value="Ensaio Casual">Ensaio Casual</option>
+                                    <option value="Ensaio Gestante">Ensaio Gestante</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label>Nome do cliente</label>
+                                <input id="clientName" placeholder="Ex.: Maria & João" />
+                            </div>
+                        </div>
+
+                        <div class="twoCols" style="margin-top:10px">
+                            <div>
+                                <label>Data do evento / ensaio</label>
+                                <input id="eventDate" type="date" />
+                            </div>
+                            <div>
+                                <label>Validade do orçamento</label>
+                                <input id="validUntil" type="date" />
+                            </div>
+                        </div>
+
+                        <div class="twoCols" style="margin-top:10px">
+                            <div>
+                                <label>Local</label>
+                                <input id="place" placeholder="Ex.: Sinop - MT" />
+                            </div>
+                            <div>
+                                <label>Investimento / Valor</label>
+                                <input id="price" placeholder="Ex.: R$ 1.490,00" />
+                            </div>
+                        </div>
+
+                        <div class="sep"></div>
+
+                        <div class="twoCols">
+                            <div>
+                                <label>Título da proposta</label>
+                                <input id="proposalTitle" placeholder="Ex.: Orçamento" />
+                            </div>
+                            <div>
+                                <label>Orientação do PDF</label>
+                                <select id="orientation">
+                                    <option value="p">Retrato (A4)</option>
+                                    <option value="l">Paisagem (A4)</option>
+                                </select>
+                                <div class="hint">Se quiser, pode exportar em paisagem. (Ajuda a caber conteúdo)</div>
+                            </div>
+                        </div>
+
+                        <div style="margin-top:10px">
+                            <label>Apresentação</label>
+                            <textarea id="intro"
+                                placeholder="Escreva uma apresentação curta e impactante..."></textarea>
+                        </div>
+
+                        <div class="sep"></div>
+
+                        <div style="margin-top:10px">
+                            <label>Detalhes (pacote, horas, entregas, etc.)</label>
+                            <textarea id="details"
+                                placeholder="- Cobertura: 4h&#10;- Entrega: 80 fotos tratadas&#10;- Prazo: 10 dias úteis"></textarea>
+                        </div>
+
+                        <div class="sep"></div>
+
+                        <div>
+                            <label>Formas de pagamento</label>
+
+                            <div class="checkRow" style="margin-top:10px">
+                                <input type="checkbox" id="payPixOn">
+                                <div>
+                                    <b>Pix</b>
+                                    <span>Permitir desconto no Pix</span>
+                                </div>
+                            </div>
+                            <div class="twoCols" style="margin-top:10px">
+                                <div>
+                                    <label>Desconto Pix (%)</label>
+                                    <input id="payPixDisc" type="number" min="0" max="100" placeholder="Ex.: 10"
+                                        disabled>
+                                </div>
+                                <div>
+                                    <label>Texto Pix (opcional)</label>
+                                    <input id="payPixText" placeholder="Ex.: pagamento imediato" disabled>
+                                </div>
+                            </div>
+
+                            <div class="checkRow" style="margin-top:12px">
+                                <input type="checkbox" id="payCardOn">
+                                <div>
+                                    <b>Cartão</b>
+                                    <span>À vista e/ou parcelado</span>
+                                </div>
+                            </div>
+
+                            <div class="twoCols" style="margin-top:10px">
+                                <div>
+                                    <label>Cartão à vista (texto)</label>
+                                    <input id="payCardCash" placeholder="Ex.: 1x sem juros" disabled>
+                                </div>
+                                <div>
+                                    <label>Taxa (opcional %)</label>
+                                    <input id="payCardFee" type="number" min="0" max="100" placeholder="Ex.: 4"
+                                        disabled>
+                                </div>
+                            </div>
+
+                            <div class="checkRow" style="margin-top:12px">
+                                <input type="checkbox" id="payInstallOn" disabled>
+                                <div>
+                                    <b>Entrada + Parcelamento</b>
+                                    <span>Definir entrada e número de parcelas</span>
+                                </div>
+                            </div>
+
+                            <div class="twoCols" style="margin-top:10px">
+                                <div>
+                                    <label>Entrada (R$)</label>
+                                    <input id="payEntry" placeholder="Ex.: 300" disabled>
+                                </div>
+                                <div>
+                                    <label>Parcelas</label>
+                                    <input id="payInst" type="number" min="1" max="24" placeholder="Ex.: 6" disabled>
+                                </div>
+                            </div>
+
+                            <div class="hint" style="margin-top:8px">
+                                O cliente escolhe quais formas aparecem no PDF.
+                            </div>
+                        </div>
+
+                        <div class="sep"></div>
+
+                        <!-- ✅ NOVO: preencher espaços automaticamente -->
+                        <div>
+                            <label>Preencher espaços vazios do PDF</label>
+
+                            <div class="checkRow" style="margin-top:10px">
+                                <input type="checkbox" id="fillOn" checked>
+                                <div>
+                                    <b>Preenchimento inteligente</b>
+                                    <span>Evita páginas “vazias” com módulos sofisticados</span>
+                                </div>
+                            </div>
+
+                            <div class="twoCols" style="margin-top:10px">
+                                <div>
+                                    <label>Estilo do preenchimento</label>
+                                    <select id="fillStyle">
+                                        <option value="auto">Automático (recomendado)</option>
+                                        <option value="difs">Diferenciais</option>
+                                        <option value="timeline">Linha do tempo</option>
+                                        <option value="quotes">Depoimentos</option>
+                                        <option value="notes">Observações + CTA</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label>Texto CTA (opcional)</label>
+                                    <input id="fillCta" placeholder="Ex.: Reserve sua data no WhatsApp" />
+                                </div>
+                            </div>
+
+                            <div class="hint" style="margin-top:8px">
+                                O sistema encaixa automaticamente no final das páginas que sobrarem espaço.
+                            </div>
+                        </div>
+
+                        <div class="sep"></div>
+
+                        <div class="twoCols">
+                            <div>
+                                <label>WhatsApp</label>
+                                <input id="whats" placeholder="Ex.: (66) 99999-9999" />
+                            </div>
+                            <div>
+                                <label>Instagram</label>
+                                <input id="insta" placeholder="Ex.: @el_mascarado" />
+                            </div>
+                        </div>
+
+                        <div class="sep"></div>
+
+                        <div>
+                            <label>Foto destaque (ao lado da apresentação)</label>
+                            <input id="highlight" type="file" accept="image/*" />
+                            <div class="hint">1 foto forte para dar impacto no topo.</div>
+                        </div>
+
+                        <div class="sep"></div>
+
+                        <div>
+                            <label>Bloco 1 — Foto + Texto</label>
+                            <input id="b1img" type="file" accept="image/*" />
+                            <input id="b1title" style="margin-top:8px" placeholder="Título do bloco 1" />
+                            <textarea id="b1text" style="margin-top:8px" placeholder="Texto do bloco 1..."></textarea>
+                        </div>
+
+                        <div class="sep"></div>
+
+                        <div>
+                            <label>Bloco 2 — Foto + Texto</label>
+                            <input id="b2img" type="file" accept="image/*" />
+                            <input id="b2title" style="margin-top:8px" placeholder="Título do bloco 2" />
+                            <textarea id="b2text" style="margin-top:8px" placeholder="Texto do bloco 2..."></textarea>
+                        </div>
+
+                        <div class="sep"></div>
+
+                        <div style="display:flex;gap:10px;flex-wrap:wrap">
+                            <button class="btn ok" id="btnPreview">Pré-visualizar</button>
+                            <button class="btn primary" id="btnSavePDF">Salvar PDF</button>
+                            <button class="btn" id="btnSaveDraft">Salvar</button>
+                            <button class="btn danger" id="btnClearDraft">Limpar</button>
+                        </div>
+
+                        <div class="hint" style="margin-top:10px">
+                            ✅ Agora o “vazio” vira conteúdo premium (sem fugir do padrão).
+                        </div>
+                    </div>
+
+                    <div class="bd hidden" id="panelDesign">
+                        <div
+                            style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+                            <div class="miniBadge" id="contrastBadge">Contraste: OK</div>
+                            <button class="btn small" id="btnResetDesign">Voltar cores padrão</button>
+                        </div>
+
+                        <div class="sep"></div>
+
+                        <div class="twoCols">
+                            <div>
+                                <label>Fonte do título</label>
+                                <select id="fontTitle">
+                                    <option value="Playfair Display">Playfair Display</option>
+                                    <option value="Inter">Inter</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label>Fonte do corpo</label>
+                                <select id="fontBody">
+                                    <option value="Inter">Inter</option>
+                                    <option value="Playfair Display">Playfair Display</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="twoCols" style="margin-top:10px">
+                            <div>
+                                <label>Cor do texto (PDF)</label>
+                                <input id="pdfText" type="color" value="#111111" />
+                            </div>
+                            <div>
+                                <label>Cor do cabeçalho (PDF)</label>
+                                <input id="pdfBg" type="color" value="#ffffff" />
+                            </div>
+                        </div>
+
+                        <div class="twoCols" style="margin-top:10px">
+                            <div>
+                                <label>Cor do corpo (PDF)</label>
+                                <input id="pdfBody" type="color" value="#ffffff" />
+                            </div>
+                            <div>
+                                <label>Cor dos blocos (PDF)</label>
+                                <input id="pdfBlock" type="color" value="#f3f3f5" />
+                            </div>
+                        </div>
+
+                        <div class="twoCols" style="margin-top:10px">
+                            <div>
+                                <label>Cor dos cards (Foto + Texto)</label>
+                                <input id="pdfCard" type="color" value="#ffffff" />
+                            </div>
+                            <div>
+                                <label>Cor da Validade</label>
+                                <input id="pdfValid" type="color" value="#b1003a" />
+                            </div>
+                        </div>
+
+                        <div class="twoCols" style="margin-top:10px">
+                            <div>
+                                <label>Tamanho do título</label>
+                                <input id="titleSize" type="range" min="26" max="48" value="34" />
+                            </div>
+                            <div>
+                                <label>Arredondamento</label>
+                                <input id="roundness" type="range" min="10" max="24" value="16" />
+                            </div>
+                        </div>
+
+                        <div class="twoCols" style="margin-top:10px">
+                            <div>
+                                <label>Densidade</label>
+                                <select id="density">
+                                    <option value="normal">Normal</option>
+                                    <option value="compact">Compacto</option>
+                                    <option value="comfort">Conforto</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label>Modo anti-espaço</label>
+                                <select id="antiGap">
+                                    <option value="on">Ligado</option>
+                                    <option value="off">Desligado</option>
+                                </select>
+                                <div class="hint">Se sobrar página vazia, ele compacta e re-pagina automaticamente.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="sep"></div>
+
+                        <div class="hint">Presets:</div>
+                        <div class="presetGrid">
+                            <button class="presetBtn" id="presetDark"><b>Escuro Premium</b><span>cinza/azul •
+                                    moderno</span></button>
+                            <button class="presetBtn" id="presetLight"><b>Claro Minimal</b><span>limpo •
+                                    elegante</span></button>
+                            <button class="presetBtn" id="presetGold"><b>Luxo Dourado</b><span>impacto •
+                                    sofisticado</span></button>
+                            <button class="presetBtn" id="presetRose"><b>Romance Rosé</b><span>casamento •
+                                    delicado</span></button>
+                            <button class="presetBtn" id="presetEmerald"><b>Esmeralda</b><span>premium • verde
+                                    escuro</span></button>
+                            <button class="presetBtn" id="presetSky"><b>Sky Blue</b><span>claro • leve</span></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RIGHT -->
+                <div class="card">
+                    <div class="hd">
+                        <div>
+                            <h2>Prévia (A4)</h2>
+                            <p>Preview paginado</p>
+                        </div>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap">
+                            <button class="btn small" id="btnZoom100">100%</button>
+                            <button class="btn small" id="btnZoom90">90%</button>
+                            <button class="btn small" id="btnZoom80">80%</button>
+                        </div>
+                    </div>
+
+                    <div class="previewWrap">
+                        <div id="previewPages"></div>
+
+                        <!-- TEMPLATE oculto -->
+                        <div class="a4 hidden" id="a4">
+                            <div class="header">
+                                <div class="badgeTheme" id="pvTheme">Casamento</div>
+                                <h1 class="title" id="pvTitle">Orçamento</h1>
+
+                                <div class="subtitle">
+                                    <span class="subchip">Para: <strong id="pvClient">Seu Cliente</strong></span>
+                                    <span class="subchip">Data: <span id="pvDate">—</span></span>
+                                    <span class="subchip">Local: <span id="pvPlace">—</span></span>
+                                    <span class="subchip">Validade: <span id="pvValid">—</span></span>
+                                </div>
+                            </div>
+
+                            <div class="pageInner">
+                                <div class="content contentScale" id="pvContent">
+                                    <div class="block" id="blockIntro">
+                                        <h3>Apresentação</h3>
+                                        <div class="introGrid">
+                                            <div class="introText">
+                                                <p id="pvIntro">—</p>
+                                            </div>
+                                            <div class="introPhoto" id="pvHighlight"></div>
+                                        </div>
+                                    </div>
+
+                                    <div class="block" id="blockDetails">
+                                        <h3>Detalhes</h3>
+                                        <p id="pvDetails">—</p>
+                                        <div style="height:10px"></div>
+                                        <p style="font-weight:900; font-size:18px; margin:0" id="pvPrice">R$ —</p>
+                                    </div>
+
+                                    <div class="block" id="blockPay">
+                                        <h3>Formas de pagamento</h3>
+                                        <div class="payList" id="pvPayList"></div>
+                                    </div>
+
+                                    <div class="block" id="blockAbout">
+                                        <h3>Sobre</h3>
+                                        <div class="aboutGrid" id="pvAboutGrid">
+
+                                            <div class="pair" id="pair1">
+                                                <div class="pairPhoto" id="pvB1Img"></div>
+                                                <div class="pairText" id="pvB1Card">
+                                                    <p class="pairTitle" id="pvB1Title">—</p>
+                                                    <p class="pairDesc" id="pvB1Text">—</p>
+                                                </div>
+                                            </div>
+
+                                            <div class="pair reverse" id="pair2">
+                                                <div class="pairPhoto" id="pvB2Img"></div>
+                                                <div class="pairText" id="pvB2Card">
+                                                    <p class="pairTitle" id="pvB2Title">—</p>
+                                                    <p class="pairDesc" id="pvB2Text">—</p>
+                                                </div>
+                                            </div>
+
+                                        </div>
+                                    </div>
+
+                                    <!-- ✅ filler placeholder (o sistema cria dinamicamente) -->
+                                </div>
+                            </div>
+
+                            <div class="footer">
+                                <span class="tag" id="pvWhats">WhatsApp: —</span>
+                                <span class="tag" id="pvInsta">Instagram: —</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // ========= USUÁRIOS =========
+        const USERS = [
+            { username: "Administrador", password: "2026", role: "admin", name: "Admin" },
+            // Vá adicionando aqui:
+            // { username: "cliente01", password: "1234", role: "client", name: "Cliente 01" },
+        ];
+
+        const KEY_SESSION = "gp_session_vFinal3";
+        const KEY_DRAFT = "gp_draft_vFinal3";
+
+        const $ = (s) => document.querySelector(s);
+        const $$ = (s) => Array.from(document.querySelectorAll(s));
+
+        function toast(msg) {
+            const t = $("#toast");
+            t.textContent = msg;
+            t.classList.add("show");
+            clearTimeout(window.__t);
+            window.__t = setTimeout(() => t.classList.remove("show"), 2400);
+        }
+        function safeJSONParse(str, fallback) {
+            try { return JSON.parse(str); } catch { return fallback; }
+        }
+        function fmtDateBR(iso) {
+            if (!iso) return "—";
+            const d = new Date(iso + "T00:00:00");
+            return d.toLocaleDateString("pt-BR");
+        }
+
+        function setSession(session) {
+            localStorage.setItem(KEY_SESSION, JSON.stringify(session));
+            updateSessionUI();
+        }
+        function getSession() { return safeJSONParse(localStorage.getItem(KEY_SESSION), null); }
+        function clearSession() {
+            localStorage.removeItem(KEY_SESSION);
+            updateSessionUI();
+        }
+        function updateSessionUI() {
+            const s = getSession();
+            $("#chipUser").textContent = s ? `Logado: ${s.username}` : "Deslogado";
+            $("#btnLogout").classList.toggle("hidden", !s);
+        }
+        function show(view) {
+            $("#viewLogin").classList.toggle("hidden", view !== "login");
+            $("#viewApp").classList.toggle("hidden", view !== "app");
+        }
+
+        // Tilt login
+        (function () {
+            const tilt = $("#tilt");
+            const box = $("#loginBox");
+            if (!tilt || !box) return;
+            function onMove(e) {
+                const r = tilt.getBoundingClientRect();
+                const x = (e.clientX - r.left) / r.width;
+                const y = (e.clientY - r.top) / r.height;
+                const rx = (y - 0.5) * -12;
+                const ry = (x - 0.5) * 16;
+                box.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg) translateZ(0)`;
+                box.style.backgroundPosition = `${x * 100}% ${y * 100}%`;
+            }
+            function onLeave() { box.style.transform = `rotateX(0deg) rotateY(0deg)`; }
+            tilt.addEventListener("mousemove", onMove);
+            tilt.addEventListener("mouseleave", onLeave);
+        })();
+
+        // Tabs
+        function setTab(tab) {
+            $$(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tab));
+            $("#panelEditor").classList.toggle("hidden", tab !== "editor");
+            $("#panelDesign").classList.toggle("hidden", tab !== "design");
+        }
+        $$(".tab").forEach(t => t.addEventListener("click", () => setTab(t.dataset.tab)));
+
+        const DEFAULT_DESIGN = {
+            fontTitle: "Playfair Display",
+            fontBody: "Inter",
+            pdfText: "#111111",
+            pdfBg: "#ffffff",
+            pdfBody: "#ffffff",
+            pdfBlock: "#f3f3f5",
+            pdfCard: "#ffffff",
+            pdfValid: "#b1003a",
+            titleSize: 34,
+            roundness: 16,
+            density: "normal",
+            antiGap: "on",
+        };
+
+        const PRESETS = {
+            dark: {
+                name: "Escuro Premium",
+                fontTitle: "Playfair Display",
+                fontBody: "Inter",
+                pdfText: "#f2f5ff",
+                pdfBg: "#0e1118",
+                pdfBody: "#0b0d12",
+                pdfBlock: "#141824",
+                pdfCard: "#0f1420",
+                pdfValid: "#33d69f",
+                titleSize: 34,
+                roundness: 16,
+                density: "normal",
+                antiGap: "on",
+            },
+            light: { name: "Claro Minimal", ...DEFAULT_DESIGN },
+            gold: {
+                name: "Luxo Dourado",
+                fontTitle: "Playfair Display",
+                fontBody: "Inter",
+                pdfText: "#121212",
+                pdfBg: "#fff7e6",
+                pdfBody: "#fffaf0",
+                pdfBlock: "#f6ead1",
+                pdfCard: "#fff3da",
+                pdfValid: "#8a5a00",
+                titleSize: 36,
+                roundness: 18,
+                density: "normal",
+                antiGap: "on",
+            },
+            rose: {
+                name: "Romance Rosé",
+                fontTitle: "Playfair Display",
+                fontBody: "Inter",
+                pdfText: "#1a1a1a",
+                pdfBg: "#fff0f5",
+                pdfBody: "#fff7fb",
+                pdfBlock: "#f9dbe8",
+                pdfCard: "#ffeaf3",
+                pdfValid: "#b1003a",
+                titleSize: 36,
+                roundness: 18,
+                density: "comfort",
+                antiGap: "on",
+            },
+            emerald: {
+                name: "Esmeralda",
+                fontTitle: "Playfair Display",
+                fontBody: "Inter",
+                pdfText: "#ecfff6",
+                pdfBg: "#0c1b16",
+                pdfBody: "#081410",
+                pdfBlock: "#0f241d",
+                pdfCard: "#0b1a14",
+                pdfValid: "#6ae4ff",
+                titleSize: 34,
+                roundness: 16,
+                density: "normal",
+                antiGap: "on",
+            },
+            sky: {
+                name: "Sky Blue",
+                fontTitle: "Playfair Display",
+                fontBody: "Inter",
+                pdfText: "#101318",
+                pdfBg: "#eaf4ff",
+                pdfBody: "#f7fbff",
+                pdfBlock: "#dfeefe",
+                pdfCard: "#f0f7ff",
+                pdfValid: "#1457c8",
+                titleSize: 34,
+                roundness: 16,
+                density: "comfort",
+                antiGap: "on",
+            }
+        };
+
+        const state = {
+            theme: "Casamento",
+            clientName: "",
+            eventDate: "",
+            validUntil: "",
+            place: "",
+            proposalTitle: "Orçamento",
+            intro: "",
+            details: "- Cobertura: 4h\n- Entrega: 80 fotos tratadas\n- Prazo: 10 dias úteis",
+            price: "",
+            whats: "",
+            insta: "",
+            orientation: "p",
+
+            payPixOn: false,
+            payPixDisc: "",
+            payPixText: "",
+            payCardOn: false,
+            payCardCash: "",
+            payCardFee: "",
+            payInstallOn: false,
+            payEntry: "",
+            payInst: "",
+
+            fillOn: true,
+            fillStyle: "auto",
+            fillCta: "",
+
+            ...DEFAULT_DESIGN,
+
+            highlight: "",
+            b1img: "", b1title: "", b1text: "",
+            b2img: "", b2title: "", b2text: "",
+        };
+
+        function fileToDataURL(file) {
+            return new Promise((resolve, reject) => {
+                const r = new FileReader();
+                r.onload = () => resolve(r.result);
+                r.onerror = reject;
+                r.readAsDataURL(file);
+            });
+        }
+
+        function applyDensity(root) {
+            const content = root.querySelector("#pvContent");
+            if (!content) return;
+            const blocks = root.querySelectorAll(".a4 .block");
+            if (state.density === "compact") {
+                content.style.padding = "18px 30px 26px";
+                blocks.forEach(b => {
+                    b.style.marginTop = "12px";
+                    b.style.padding = "14px";
+                });
+            } else if (state.density === "comfort") {
+                content.style.padding = "28px 36px 36px";
+                blocks.forEach(b => {
+                    b.style.marginTop = "18px";
+                    b.style.padding = "18px";
+                });
+            } else {
+                content.style.padding = "";
+                blocks.forEach(b => {
+                    b.style.marginTop = "";
+                    b.style.padding = "";
+                });
+            }
+        }
+
+        function hexToRgb(hex) {
+            const h = String(hex || "").replace("#", "").trim();
+            if (h.length === 3) {
+                const r = parseInt(h[0] + h[0], 16), g = parseInt(h[1] + h[1], 16), b = parseInt(h[2] + h[2], 16);
+                return { r, g, b };
+            }
+            if (h.length === 6) {
+                const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+                return { r, g, b };
+            }
+            return { r: 0, g: 0, b: 0 };
+        }
+        function relLum({ r, g, b }) {
+            const srgb = [r, g, b].map(v => {
+                const c = v / 255;
+                return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+            });
+            return 0.2126 * srgb[0] + 0.7152 * srgb[1] + 0.0722 * srgb[2];
+        }
+        function contrastRatio(hexA, hexB) {
+            const L1 = relLum(hexToRgb(hexA));
+            const L2 = relLum(hexToRgb(hexB));
+            const hi = Math.max(L1, L2), lo = Math.min(L1, L2);
+            return (hi + 0.05) / (lo + 0.05);
+        }
+        function updateContrastBadge() {
+            const ratio = contrastRatio(state.pdfText, state.pdfBody);
+            const badge = $("#contrastBadge");
+            if (!badge) return;
+            if (ratio < 3) {
+                badge.textContent = `Contraste: BAIXO (${ratio.toFixed(2)}:1)`;
+                badge.style.borderColor = "rgba(255,77,109,.45)";
+            } else if (ratio < 4.5) {
+                badge.textContent = `Contraste: MÉDIO (${ratio.toFixed(2)}:1)`;
+                badge.style.borderColor = "rgba(255,200,0,.35)";
+            } else {
+                badge.textContent = `Contraste: OK (${ratio.toFixed(2)}:1)`;
+                badge.style.borderColor = "rgba(51,214,159,.35)";
+            }
+        }
+
+        function mountPhoto(el, dataURL, emptyText) {
+            el.innerHTML = "";
+            el.style.borderRadius = `${state.roundness}px`;
+            if (dataURL) {
+                const img = document.createElement("img");
+                img.src = dataURL;
+                el.appendChild(img);
+            } else {
+                const ph = document.createElement("div");
+                ph.className = "ph";
+                ph.textContent = emptyText || "Sem imagem";
+                el.appendChild(ph);
+            }
+        }
+
+        function setPayInputsEnabled() {
+            $("#payPixDisc").disabled = !state.payPixOn;
+            $("#payPixText").disabled = !state.payPixOn;
+
+            $("#payCardCash").disabled = !state.payCardOn;
+            $("#payCardFee").disabled = !state.payCardOn;
+
+            $("#payInstallOn").disabled = !state.payCardOn;
+            $("#payEntry").disabled = !(state.payCardOn && state.payInstallOn);
+            $("#payInst").disabled = !(state.payCardOn && state.payInstallOn);
+        }
+
+        function buildPayPreview(root) {
+            const list = root.querySelector("#pvPayList");
+            const block = root.querySelector("#blockPay");
+            if (!list || !block) return;
+
+            list.innerHTML = "";
+            const items = [];
+
+            if (state.payPixOn) {
+                const disc = String(state.payPixDisc || "").trim();
+                const txt = String(state.payPixText || "").trim();
+                const line = disc ? `Desconto de ${disc}% no Pix.` : `Pix disponível.`;
+                items.push({ title: "Pix", desc: txt ? `${line} ${txt}` : line });
+            }
+
+            if (state.payCardOn) {
+                const cash = String(state.payCardCash || "").trim() || "À vista / 1x";
+                const fee = String(state.payCardFee || "").trim();
+                const feeTxt = fee ? `Taxa: +${fee}%` : "";
+                items.push({ title: "Cartão", desc: feeTxt ? `${cash}. ${feeTxt}.` : `${cash}.` });
+
+                if (state.payInstallOn) {
+                    const entry = String(state.payEntry || "").trim();
+                    const inst = String(state.payInst || "").trim();
+                    if (entry || inst) {
+                        items.push({
+                            title: "Entrada + Parcelamento",
+                            desc: `${entry ? `Entrada: R$ ${entry}. ` : ""}${inst ? `Parcelamento: ${inst}x.` : ""}`.trim()
+                        });
+                    }
+                }
+            }
+
+            if (items.length === 0) {
+                block.style.display = "none";
+                return;
+            }
+            block.style.display = "";
+            items.forEach(it => {
+                const div = document.createElement("div");
+                div.className = "payItem";
+                div.innerHTML = `<b>${it.title}</b><p>${it.desc}</p>`;
+                list.appendChild(div);
+            });
+        }
+
+        // ---------- Fillers (gerados dinamicamente) ----------
+        function makeFillerBlock(kind) {
+            const block = document.createElement("div");
+            block.className = "block";
+            block.dataset.filler = "1";
+
+            const style = kind;
+
+            // texto CTA
+            const cta = String(state.fillCta || "").trim() || "Reserve sua data e garanta sua cobertura.";
+
+            const diffsBig = `
+        <h3>Diferenciais</h3>
+        <div class="fillGrid">
+          <div class="fillCards">
+            ${fillCard("✨", "Direção e Poses", "Orientação leve e natural durante todo o ensaio/evento.")}
+            ${fillCard("🎨", "Edição Premium", "Tratamento cuidadoso, cores e pele com acabamento profissional.")}
+            ${fillCard("⚡", "Entrega Ágil", "Fluxo eficiente para você receber no prazo combinado.")}
+            ${fillCard("☁️", "Backup Seguro", "Seus arquivos ficam protegidos com redundância.")}
+            ${fillCard("📌", "Pontualidade", "Planejamento para cumprir horários e roteiros.")}
+            ${fillCard("💬", "Atendimento Rápido", "Suporte e alinhamento antes e depois do trabalho.")}
+          </div>
+        </div>
+      `;
+
+            const diffsSmall = `
+        <h3>Diferenciais</h3>
+        <div class="fillGrid">
+          <div class="fillCards">
+            ${fillCard("✨", "Edição Premium", "Acabamento profissional e consistente.")}
+            ${fillCard("⚡", "Entrega", "Prazo e fluxo organizado.")}
+            ${fillCard("☁️", "Backup", "Proteção e segurança dos arquivos.")}
+            ${fillCard("💬", "Suporte", "Atendimento rápido e humanizado.")}
+          </div>
+        </div>
+      `;
+
+            const timelineBig = `
+        <h3>Como funciona</h3>
+        <div class="timeline">
+          ${step("Reserva", "Confirmação mediante sinal e alinhamento inicial.")}
+          ${step("Briefing", "Definimos estilo, referências e prioridade de fotos.")}
+          ${step("Execução", "Cobertura/ensaio com direção e leveza.")}
+          ${step("Entrega", "Seleção + edição + entrega final no formato combinado.")}
+        </div>
+      `;
+
+            const timelineSmall = `
+        <h3>Como funciona</h3>
+        <div class="timeline">
+          ${step("Reserva", "Confirmação e alinhamento.")}
+          ${step("Execução", "Cobertura/ensaio.")}
+          ${step("Entrega", "Edição e envio final.")}
+        </div>
+      `;
+
+            const quotesBig = `
+        <h3>Depoimentos</h3>
+        <div class="quotes">
+          ${quote("“Trabalho impecável, fotos com muita qualidade e entrega dentro do prazo.”", "Cliente")}
+          ${quote("“Atendimento excelente e uma direção que deixa a gente super à vontade.”", "Cliente")}
+          ${quote("“As fotos ficaram incríveis! Edição e cores perfeitas.”", "Cliente")}
+        </div>
+      `;
+
+            const quotesSmall = `
+        <h3>Depoimentos</h3>
+        <div class="quotes">
+          ${quote("“Fotos incríveis e atendimento excelente.”", "Cliente")}
+          ${quote("“Entrega rápida e qualidade absurda.”", "Cliente")}
+        </div>
+      `;
+
+            const notesBig = `
+        <h3>Observações</h3>
+        <div class="noteBox">
+          <p style="font-size:13px;opacity:.95">Para manter tudo organizado e transparente:</p>
+          <ul>
+            <li>Reserva mediante sinal (se aplicável).</li>
+            <li>Prazo pode variar conforme demanda e agenda.</li>
+            <li>Deslocamento: pode haver ajuste dependendo do local.</li>
+          </ul>
+          <div class="noteCta">
+            <b>${cta}</b>
+            <span>WhatsApp / Instagram</span>
+          </div>
+        </div>
+      `;
+
+            const notesSmall = `
+        <h3>Observações</h3>
+        <div class="noteBox">
+          <ul>
+            <li>Reserva mediante sinal (se aplicável).</li>
+            <li>Prazo conforme combinado.</li>
+          </ul>
+          <div class="noteCta">
+            <b>${cta}</b>
+            <span>Contato</span>
+          </div>
+        </div>
+      `;
+
+            // em "auto", preferimos Diferenciais (mais premium), depois timeline, depois quotes, depois notes
+            function chooseAuto(big) {
+                const order = ["difs", "timeline", "quotes", "notes"];
+                for (const k of order) {
+                    if (k === "difs") return big ? diffsBig : diffsSmall;
+                    if (k === "timeline") return big ? timelineBig : timelineSmall;
+                    if (k === "quotes") return big ? quotesBig : quotesSmall;
+                    if (k === "notes") return big ? notesBig : notesSmall;
+                }
+                return big ? diffsBig : diffsSmall;
+            }
+
+            const big = true; // tentamos big primeiro (se não couber, troca pra small)
+            if (style === "auto") {
+                block.innerHTML = chooseAuto(big);
+                block.dataset.fillerVariant = "big";
+                block.dataset.fillerKind = "auto";
+            } else if (style === "difs") {
+                block.innerHTML = diffsBig;
+                block.dataset.fillerVariant = "big";
+                block.dataset.fillerKind = "difs";
+            } else if (style === "timeline") {
+                block.innerHTML = timelineBig;
+                block.dataset.fillerVariant = "big";
+                block.dataset.fillerKind = "timeline";
+            } else if (style === "quotes") {
+                block.innerHTML = quotesBig;
+                block.dataset.fillerVariant = "big";
+                block.dataset.fillerKind = "quotes";
+            } else {
+                block.innerHTML = notesBig;
+                block.dataset.fillerVariant = "big";
+                block.dataset.fillerKind = "notes";
+            }
+
+            // aplica roundness
+            block.style.borderRadius = `${state.roundness}px`;
+            return block;
+
+            function fillCard(icon, title, text) {
+                return `<div class="fillCard">
+          <div class="fillIcon">${icon}</div>
+          <div>
+            <b>${title}</b>
+            <span>${text}</span>
+          </div>
+        </div>`;
+            }
+            function step(t, s) {
+                return `<div class="step"><div class="dot"></div><div><b>${t}</b><span>${s}</span></div></div>`;
+            }
+            function quote(t, who) {
+                return `<div class="quote"><p>${t}</p><b>— ${who}</b></div>`;
+            }
+        }
+
+        function downgradeFiller(block) {
+            const kind = block.dataset.fillerKind || "auto";
+            const cta = String(state.fillCta || "").trim() || "Reserve sua data e garanta sua cobertura.";
+
+            const diffsSmall = `
+        <h3>Diferenciais</h3>
+        <div class="fillGrid">
+          <div class="fillCards">
+            <div class="fillCard"><div class="fillIcon">✨</div><div><b>Edição Premium</b><span>Acabamento profissional e consistente.</span></div></div>
+            <div class="fillCard"><div class="fillIcon">⚡</div><div><b>Entrega</b><span>Prazo e fluxo organizado.</span></div></div>
+            <div class="fillCard"><div class="fillIcon">☁️</div><div><b>Backup</b><span>Proteção e segurança dos arquivos.</span></div></div>
+            <div class="fillCard"><div class="fillIcon">💬</div><div><b>Suporte</b><span>Atendimento rápido e humanizado.</span></div></div>
+          </div>
+        </div>
+      `;
+
+            const timelineSmall = `
+        <h3>Como funciona</h3>
+        <div class="timeline">
+          <div class="step"><div class="dot"></div><div><b>Reserva</b><span>Confirmação e alinhamento.</span></div></div>
+          <div class="step"><div class="dot"></div><div><b>Execução</b><span>Cobertura/ensaio.</span></div></div>
+          <div class="step"><div class="dot"></div><div><b>Entrega</b><span>Edição e envio final.</span></div></div>
+        </div>
+      `;
+
+            const quotesSmall = `
+        <h3>Depoimentos</h3>
+        <div class="quotes">
+          <div class="quote"><p>“Fotos incríveis e atendimento excelente.”</p><b>— Cliente</b></div>
+          <div class="quote"><p>“Entrega rápida e qualidade absurda.”</p><b>— Cliente</b></div>
+        </div>
+      `;
+
+            const notesSmall = `
+        <h3>Observações</h3>
+        <div class="noteBox">
+          <ul>
+            <li>Reserva mediante sinal (se aplicável).</li>
+            <li>Prazo conforme combinado.</li>
+          </ul>
+          <div class="noteCta">
+            <b>${cta}</b>
+            <span>Contato</span>
+          </div>
+        </div>
+      `;
+
+            function chooseAutoSmall() {
+                // preferir diffs, depois timeline, quotes, notes
+                return diffsSmall;
+            }
+
+            if (kind === "auto") block.innerHTML = chooseAutoSmall();
+            else if (kind === "difs") block.innerHTML = diffsSmall;
+            else if (kind === "timeline") block.innerHTML = timelineSmall;
+            else if (kind === "quotes") block.innerHTML = quotesSmall;
+            else block.innerHTML = notesSmall;
+
+            block.dataset.fillerVariant = "small";
+            block.style.borderRadius = `${state.roundness}px`;
+        }
+
+        function clearFillers(pageEl) {
+            pageEl.querySelectorAll('.block[data-filler="1"]').forEach(x => x.remove());
+        }
+
+        function renderTemplate() {
+            document.documentElement.style.setProperty("--pdf-text", state.pdfText);
+            document.documentElement.style.setProperty("--pdf-bg", state.pdfBg);
+            document.documentElement.style.setProperty("--pdf-body", state.pdfBody);
+            document.documentElement.style.setProperty("--pdf-block", state.pdfBlock);
+            document.documentElement.style.setProperty("--pdf-card", state.pdfCard);
+            document.documentElement.style.setProperty("--pdf-valid", state.pdfValid);
+            document.documentElement.style.setProperty("--pdf-font-title", `"${state.fontTitle}"`);
+            document.documentElement.style.setProperty("--pdf-font-body", `"${state.fontBody}"`);
+
+            const a4 = $("#a4");
+            a4.querySelector("#pvTheme").textContent = state.theme;
+            a4.querySelector("#pvTitle").textContent = state.proposalTitle || "Orçamento";
+            a4.querySelector("#pvTitle").style.fontSize = `${state.titleSize}px`;
+
+            a4.querySelector("#pvClient").textContent = state.clientName || "Seu Cliente";
+            a4.querySelector("#pvDate").textContent = fmtDateBR(state.eventDate);
+            a4.querySelector("#pvValid").textContent = fmtDateBR(state.validUntil);
+            a4.querySelector("#pvPlace").textContent = state.place || "—";
+
+            a4.querySelector("#pvIntro").textContent = state.intro || "—";
+
+            const det = String(state.details || "")
+                .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+            a4.querySelector("#pvDetails").innerHTML = det.replaceAll("\n", "<br>");
+
+            a4.querySelector("#pvPrice").textContent = state.price ? state.price : "R$ —";
+            a4.querySelector("#pvWhats").textContent = "WhatsApp: " + (state.whats || "—");
+            a4.querySelector("#pvInsta").textContent = "Instagram: " + (state.insta || "—");
+
+            a4.querySelectorAll(".block").forEach(b => b.style.borderRadius = `${state.roundness}px`);
+            a4.querySelector("#pvB1Card").style.borderRadius = `${state.roundness}px`;
+            a4.querySelector("#pvB2Card").style.borderRadius = `${state.roundness}px`;
+
+            mountPhoto(a4.querySelector("#pvHighlight"), state.highlight, "Sem foto destaque");
+            mountPhoto(a4.querySelector("#pvB1Img"), state.b1img, "Sem imagem do bloco 1");
+            mountPhoto(a4.querySelector("#pvB2Img"), state.b2img, "Sem imagem do bloco 2");
+
+            a4.querySelector("#pvB1Title").textContent = state.b1title || "—";
+            a4.querySelector("#pvB1Text").textContent = state.b1text || "—";
+            a4.querySelector("#pvB2Title").textContent = state.b2title || "—";
+            a4.querySelector("#pvB2Text").textContent = state.b2text || "—";
+
+            const hasB1 = !!(state.b1img || state.b1title || state.b1text);
+            const hasB2 = !!(state.b2img || state.b2title || state.b2text);
+
+            const pair1 = a4.querySelector("#pair1");
+            const pair2 = a4.querySelector("#pair2");
+            const about = a4.querySelector("#blockAbout");
+            pair1.style.display = hasB1 ? "" : "none";
+            pair2.style.display = hasB2 ? "" : "none";
+            about.style.display = (hasB1 || hasB2) ? "" : "none";
+
+            buildPayPreview(a4);
+            applyDensity(a4);
+            updateContrastBadge();
+        }
+
+        // ========= Paginação REAL + preenchimento inteligente =========
+        let currentZoom = 1;
+
+        async function waitFonts() {
+            if (document.fonts && document.fonts.ready) {
+                try { await document.fonts.ready; } catch { }
+            }
+        }
+        function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+
+        function setZoom(z) {
+            currentZoom = clamp(z, 0.6, 1.05);
+            const pages = document.querySelectorAll("#previewPages .a4");
+            pages.forEach(p => {
+                p.style.transform = `scale(${currentZoom})`;
+                p.style.transformOrigin = "top center";
+            });
+        }
+
+        function splitAboutBlockIfNeeded(block) {
+            if (!block || block.id !== "blockAbout") return [block];
+
+            const aboutGrid = block.querySelector("#pvAboutGrid");
+            if (!aboutGrid) return [block];
+
+            const p1 = aboutGrid.querySelector("#pair1");
+            const p2 = aboutGrid.querySelector("#pair2");
+
+            const parts = [];
+            const hasP1 = p1 && p1.style.display !== "none";
+            const hasP2 = p2 && p2.style.display !== "none";
+
+            if ((hasP1 ? 1 : 0) + (hasP2 ? 1 : 0) <= 1) return [block];
+
+            if (hasP1) {
+                const b1 = block.cloneNode(true);
+                const g1 = b1.querySelector("#pvAboutGrid");
+                g1.querySelector("#pair2").remove();
+                parts.push(b1);
+            }
+            if (hasP2) {
+                const b2 = block.cloneNode(true);
+                const g2 = b2.querySelector("#pvAboutGrid");
+                g2.querySelector("#pair1").remove();
+                parts.push(b2);
+            }
+            return parts;
+        }
+
+        function makePageFromTemplate(templateA4) {
+            const p = templateA4.cloneNode(true);
+            p.classList.remove("hidden");
+            p.removeAttribute("id");
+            p.style.transform = "none";
+            p.style.display = "flex";
+            p.style.flexDirection = "column";
+            p.style.overflow = "visible";
+            return p;
+        }
+
+        function computeAvailable(pageEl) {
+            const pageH = pageEl.getBoundingClientRect().height || 1123;
+            const headerH = pageEl.querySelector(".header").getBoundingClientRect().height;
+            const footerH = pageEl.querySelector(".footer").getBoundingClientRect().height;
+            const content = pageEl.querySelector(".contentScale");
+            const cs = getComputedStyle(content);
+            const padTop = parseFloat(cs.paddingTop) || 0;
+            const padBot = parseFloat(cs.paddingBottom) || 0;
+            const SAFE = 10; // anti-corte
+            return pageH - headerH - footerH - padTop - padBot - SAFE;
+        }
+
+        function contentHeight(pageEl) {
+            const content = pageEl.querySelector(".contentScale");
+            return content.scrollHeight;
+        }
+
+        function remainingSpace(pageEl) {
+            const avail = computeAvailable(pageEl);
+            return Math.max(0, avail - contentHeight(pageEl));
+        }
+
+        function isOverflowing(pageEl, available) {
+            const content = pageEl.querySelector(".contentScale");
+            return content.scrollHeight > available;
+        }
+
+        function buildPagesByOverflow(container, templateA4) {
+            container.innerHTML = "";
+            const first = makePageFromTemplate(templateA4);
+            container.appendChild(first);
+
+            const tmpContent = first.querySelector(".contentScale");
+            const originalBlocks = Array.from(tmpContent.querySelectorAll(":scope > .block"));
+            originalBlocks.forEach(b => b.remove());
+
+            const blocks = [];
+            for (const b of originalBlocks) {
+                const parts = splitAboutBlockIfNeeded(b);
+                parts.forEach(x => blocks.push(x));
+            }
+
+            let currentPage = first;
+            let currentContent = first.querySelector(".contentScale");
+            let available = computeAvailable(first);
+
+            function newPage() {
+                const p = makePageFromTemplate(templateA4);
+                container.appendChild(p);
+                currentPage = p;
+                currentContent = p.querySelector(".contentScale");
+                Array.from(currentContent.querySelectorAll(":scope > .block")).forEach(x => x.remove());
+                available = computeAvailable(p);
+            }
+
+            for (const b of blocks) {
+                currentContent.appendChild(b);
+
+                if (isOverflowing(currentPage, available)) {
+                    currentContent.removeChild(b);
+                    newPage();
+                    currentContent.appendChild(b);
+
+                    if (isOverflowing(currentPage, available)) {
+                        // fallback de densidade se um bloco sozinho ficar gigante
+                        const old = state.density;
+                        state.density = "compact";
+                        renderTemplate();
+                        state.density = old;
+
+                        currentContent.removeChild(b);
+                        newPage();
+                        currentContent.appendChild(b);
+                    }
+                }
+            }
+        }
+
+        function tryInsertFiller(pageEl) {
+            if (!state.fillOn) return;
+
+            clearFillers(pageEl);
+
+            // Só insere se sobrar espaço significativo
+            const r = remainingSpace(pageEl);
+            if (r < 170) return;
+
+            const avail = computeAvailable(pageEl);
+            const content = pageEl.querySelector(".contentScale");
+
+            // Escolhe estilo
+            let kind = state.fillStyle || "auto";
+            const filler = makeFillerBlock(kind);
+
+            content.appendChild(filler);
+
+            if (isOverflowing(pageEl, avail)) {
+                // tenta versão menor
+                downgradeFiller(filler);
+            }
+
+            // Se ainda estourar, remove e tenta algo menor ainda (notesSmall é o menor)
+            if (isOverflowing(pageEl, avail)) {
+                filler.remove();
+                const smallest = makeFillerBlock("notes");
+                content.appendChild(smallest);
+                downgradeFiller(smallest);
+                if (isOverflowing(pageEl, avail)) {
+                    // se nem o menor couber, remove de vez
+                    smallest.remove();
+                }
+            }
+        }
+
+        async function renderPagedPreview() {
+            renderTemplate();
+            await waitFonts();
+            buildPagesByOverflow($("#previewPages"), $("#a4"));
+
+            // Preenche espaço em cada página (menos se já estiver cheia)
+            const pages = Array.from(document.querySelectorAll("#previewPages .a4"));
+            pages.forEach(p => tryInsertFiller(p));
+
+            // anti-gap automático (se última página ficou muito vazia)
+            if (state.antiGap === "on") {
+                const pages2 = Array.from(document.querySelectorAll("#previewPages .a4"));
+                if (pages2.length >= 2) {
+                    const last = pages2[pages2.length - 1];
+                    const fill = contentHeight(last) / Math.max(1, computeAvailable(last));
+                    if (fill < 0.42) {
+                        const old = state.density;
+                        state.density = "compact";
+                        document.documentElement.classList.add("ultraCompact");
+                        renderTemplate();
+                        buildPagesByOverflow($("#previewPages"), $("#a4"));
+                        const pages3 = Array.from(document.querySelectorAll("#previewPages .a4"));
+                        pages3.forEach(p => tryInsertFiller(p));
+                        document.documentElement.classList.remove("ultraCompact");
+                        state.density = old;
+                    }
+                }
+            }
+
+            setZoom(currentZoom);
+        }
+
+        // ========= inputs =========
+        function wireInput(id, key) {
+            const el = $(id);
+            if (!el) return;
+            el.addEventListener("input", (e) => { state[key] = e.target.value; renderPagedPreview(); });
+            el.addEventListener("change", (e) => { state[key] = e.target.value; renderPagedPreview(); });
+        }
+
+        wireInput("#theme", "theme");
+        wireInput("#clientName", "clientName");
+        wireInput("#eventDate", "eventDate");
+        wireInput("#validUntil", "validUntil");
+        wireInput("#place", "place");
+        wireInput("#proposalTitle", "proposalTitle");
+        wireInput("#intro", "intro");
+        wireInput("#details", "details");
+        wireInput("#price", "price");
+        wireInput("#whats", "whats");
+        wireInput("#insta", "insta");
+        wireInput("#orientation", "orientation");
+
+        wireInput("#b1title", "b1title");
+        wireInput("#b1text", "b1text");
+        wireInput("#b2title", "b2title");
+        wireInput("#b2text", "b2text");
+
+        wireInput("#fontTitle", "fontTitle");
+        wireInput("#fontBody", "fontBody");
+        wireInput("#pdfText", "pdfText");
+        wireInput("#pdfBg", "pdfBg");
+        wireInput("#pdfBody", "pdfBody");
+        wireInput("#pdfBlock", "pdfBlock");
+        wireInput("#pdfCard", "pdfCard");
+        wireInput("#pdfValid", "pdfValid");
+
+        wireInput("#fillStyle", "fillStyle");
+        wireInput("#fillCta", "fillCta");
+
+        $("#titleSize").addEventListener("input", (e) => { state.titleSize = +e.target.value; renderPagedPreview(); });
+        $("#roundness").addEventListener("input", (e) => { state.roundness = +e.target.value; renderPagedPreview(); });
+        $("#density").addEventListener("change", (e) => { state.density = e.target.value; renderPagedPreview(); });
+        $("#antiGap").addEventListener("change", (e) => { state.antiGap = e.target.value; renderPagedPreview(); });
+
+        $("#fillOn").addEventListener("change", (e) => { state.fillOn = e.target.checked; renderPagedPreview(); });
+
+        // pagamentos
+        $("#payPixOn").addEventListener("change", (e) => { state.payPixOn = e.target.checked; setPayInputsEnabled(); renderPagedPreview(); });
+        $("#payPixDisc").addEventListener("input", (e) => { state.payPixDisc = e.target.value; renderPagedPreview(); });
+        $("#payPixText").addEventListener("input", (e) => { state.payPixText = e.target.value; renderPagedPreview(); });
+
+        $("#payCardOn").addEventListener("change", (e) => {
+            state.payCardOn = e.target.checked;
+            if (!state.payCardOn) state.payInstallOn = false;
+            $("#payInstallOn").checked = state.payInstallOn;
+            setPayInputsEnabled();
+            renderPagedPreview();
+        });
+        $("#payCardCash").addEventListener("input", (e) => { state.payCardCash = e.target.value; renderPagedPreview(); });
+        $("#payCardFee").addEventListener("input", (e) => { state.payCardFee = e.target.value; renderPagedPreview(); });
+
+        $("#payInstallOn").addEventListener("change", (e) => {
+            state.payInstallOn = e.target.checked;
+            setPayInputsEnabled();
+            renderPagedPreview();
+        });
+        $("#payEntry").addEventListener("input", (e) => { state.payEntry = e.target.value; renderPagedPreview(); });
+        $("#payInst").addEventListener("input", (e) => { state.payInst = e.target.value; renderPagedPreview(); });
+
+        // Uploads
+        $("#highlight").addEventListener("change", async (e) => {
+            const f = (e.target.files || [])[0];
+            if (!f) return;
+            state.highlight = await fileToDataURL(f);
+            await renderPagedPreview();
+            toast("Foto destaque atualizada.");
+            e.target.value = "";
+        });
+        $("#b1img").addEventListener("change", async (e) => {
+            const f = (e.target.files || [])[0];
+            if (!f) return;
+            state.b1img = await fileToDataURL(f);
+            await renderPagedPreview();
+            toast("Imagem do bloco 1 atualizada.");
+            e.target.value = "";
+        });
+        $("#b2img").addEventListener("change", async (e) => {
+            const f = (e.target.files || [])[0];
+            if (!f) return;
+            state.b2img = await fileToDataURL(f);
+            await renderPagedPreview();
+            toast("Imagem do bloco 2 atualizada.");
+            e.target.value = "";
+        });
+
+        // Draft
+        function saveDraft() {
+            localStorage.setItem(KEY_DRAFT, JSON.stringify(state));
+            toast("Salvo.");
+        }
+        function loadDraft() {
+            const d = safeJSONParse(localStorage.getItem(KEY_DRAFT), null);
+            if (d) Object.assign(state, d);
+
+            $("#payPixOn").checked = !!state.payPixOn;
+            $("#payCardOn").checked = !!state.payCardOn;
+            $("#payInstallOn").checked = !!state.payInstallOn;
+
+            $("#fillOn").checked = !!state.fillOn;
+            $("#fillStyle").value = state.fillStyle || "auto";
+            $("#fillCta").value = state.fillCta || "";
+
+            $("#fontTitle").value = state.fontTitle;
+            $("#fontBody").value = state.fontBody;
+            $("#pdfText").value = state.pdfText;
+            $("#pdfBg").value = state.pdfBg;
+            $("#pdfBody").value = state.pdfBody;
+            $("#pdfBlock").value = state.pdfBlock;
+            $("#pdfCard").value = state.pdfCard;
+            $("#pdfValid").value = state.pdfValid;
+            $("#titleSize").value = state.titleSize;
+            $("#roundness").value = state.roundness;
+            $("#density").value = state.density;
+            $("#antiGap").value = state.antiGap || "on";
+
+            $("#orientation").value = state.orientation || "p";
+
+            setPayInputsEnabled();
+            renderPagedPreview();
+        }
+        function clearDraft() {
+            localStorage.removeItem(KEY_DRAFT);
+            Object.assign(state, {
+                theme: "Casamento",
+                clientName: "",
+                eventDate: "",
+                validUntil: "",
+                place: "",
+                proposalTitle: "Orçamento",
+                intro: "",
+                details: "- Cobertura: 4h\n- Entrega: 80 fotos tratadas\n- Prazo: 10 dias úteis",
+                price: "",
+                whats: "",
+                insta: "",
+                orientation: "p",
+
+                payPixOn: false, payPixDisc: "", payPixText: "",
+                payCardOn: false, payCardCash: "", payCardFee: "",
+                payInstallOn: false, payEntry: "", payInst: "",
+
+                fillOn: true, fillStyle: "auto", fillCta: "",
+
+                ...DEFAULT_DESIGN,
+
+                highlight: "",
+                b1img: "", b1title: "", b1text: "",
+                b2img: "", b2title: "", b2text: "",
+            });
+
+            $("#payPixOn").checked = false;
+            $("#payCardOn").checked = false;
+            $("#payInstallOn").checked = false;
+
+            $("#fillOn").checked = true;
+            $("#fillStyle").value = "auto";
+            $("#fillCta").value = "";
+
+            setPayInputsEnabled();
+
+            $("#fontTitle").value = state.fontTitle;
+            $("#fontBody").value = state.fontBody;
+            $("#pdfText").value = state.pdfText;
+            $("#pdfBg").value = state.pdfBg;
+            $("#pdfBody").value = state.pdfBody;
+            $("#pdfBlock").value = state.pdfBlock;
+            $("#pdfCard").value = state.pdfCard;
+            $("#pdfValid").value = state.pdfValid;
+            $("#titleSize").value = state.titleSize;
+            $("#roundness").value = state.roundness;
+            $("#density").value = state.density;
+            $("#antiGap").value = state.antiGap;
+
+            $("#orientation").value = state.orientation;
+
+            renderPagedPreview();
+            toast("Limpo.");
+        }
+
+        $("#btnSaveDraft").addEventListener("click", saveDraft);
+        $("#btnClearDraft").addEventListener("click", clearDraft);
+        $("#btnPreview").addEventListener("click", async () => { await renderPagedPreview(); toast("Prévia atualizada."); });
+
+        function applyPreset(key) {
+            const p = PRESETS[key];
+            if (!p) return;
+            Object.assign(state, p);
+
+            $("#fontTitle").value = state.fontTitle;
+            $("#fontBody").value = state.fontBody;
+            $("#pdfText").value = state.pdfText;
+            $("#pdfBg").value = state.pdfBg;
+            $("#pdfBody").value = state.pdfBody;
+            $("#pdfBlock").value = state.pdfBlock;
+            $("#pdfCard").value = state.pdfCard;
+            $("#pdfValid").value = state.pdfValid;
+            $("#titleSize").value = state.titleSize;
+            $("#roundness").value = state.roundness;
+            $("#density").value = state.density;
+            $("#antiGap").value = state.antiGap || "on";
+
+            renderPagedPreview();
+            toast(`Preset aplicado: ${p.name}`);
+        }
+
+        $("#presetDark").addEventListener("click", () => applyPreset("dark"));
+        $("#presetLight").addEventListener("click", () => applyPreset("light"));
+        $("#presetGold").addEventListener("click", () => applyPreset("gold"));
+        $("#presetRose").addEventListener("click", () => applyPreset("rose"));
+        $("#presetEmerald").addEventListener("click", () => applyPreset("emerald"));
+        $("#presetSky").addEventListener("click", () => applyPreset("sky"));
+
+        $("#btnResetDesign").addEventListener("click", () => {
+            const keep = { orientation: state.orientation };
+            Object.assign(state, DEFAULT_DESIGN, keep);
+
+            $("#fontTitle").value = state.fontTitle;
+            $("#fontBody").value = state.fontBody;
+            $("#pdfText").value = state.pdfText;
+            $("#pdfBg").value = state.pdfBg;
+            $("#pdfBody").value = state.pdfBody;
+            $("#pdfBlock").value = state.pdfBlock;
+            $("#pdfCard").value = state.pdfCard;
+            $("#pdfValid").value = state.pdfValid;
+            $("#titleSize").value = state.titleSize;
+            $("#roundness").value = state.roundness;
+            $("#density").value = state.density;
+            $("#antiGap").value = state.antiGap;
+
+            renderPagedPreview();
+            toast("Cores padrão restauradas.");
+        });
+
+        // Zoom
+        $("#btnZoom100").addEventListener("click", () => setZoom(1));
+        $("#btnZoom90").addEventListener("click", () => setZoom(0.9));
+        $("#btnZoom80").addEventListener("click", () => setZoom(0.8));
+
+        // PDF
+        $("#btnSavePDF").addEventListener("click", async () => {
+            try {
+                toast("Gerando PDF...");
+                renderTemplate();
+                await waitFonts();
+
+                const template = $("#a4");
+
+                const off = document.createElement("div");
+                off.style.position = "fixed";
+                off.style.left = "-99999px";
+                off.style.top = "0";
+                off.style.width = "794px";
+                off.style.pointerEvents = "none";
+                document.body.appendChild(off);
+
+                const pagesWrap = document.createElement("div");
+                off.appendChild(pagesWrap);
+
+                // monta páginas
+                buildPagesByOverflow(pagesWrap, template);
+
+                // aplica fillers em cada página do export também
+                const pagesPre = Array.from(pagesWrap.querySelectorAll(".a4"));
+                pagesPre.forEach(p => tryInsertFiller(p));
+
+                // se antiGap ligado e última página vazia demais, compacta + repagina
+                if (state.antiGap === "on") {
+                    const pages = Array.from(pagesWrap.querySelectorAll(".a4"));
+                    if (pages.length >= 2) {
+                        const last = pages[pages.length - 1];
+                        const fill = contentHeight(last) / Math.max(1, computeAvailable(last));
+                        if (fill < 0.42) {
+                            const old = state.density;
+                            state.density = "compact";
+                            document.documentElement.classList.add("ultraCompact");
+                            renderTemplate();
+
+                            pagesWrap.innerHTML = "";
+                            buildPagesByOverflow(pagesWrap, template);
+
+                            Array.from(pagesWrap.querySelectorAll(".a4")).forEach(p => tryInsertFiller(p));
+
+                            document.documentElement.classList.remove("ultraCompact");
+                            state.density = old;
+                        }
+                    }
+                }
+
+                // exporta
+                const { jsPDF } = window.jspdf;
+                const orientation = state.orientation || "p";
+                const pdf = new jsPDF(orientation, "mm", "a4");
+
+                const pageWmm = orientation === "l" ? 297 : 210;
+                const pageHmm = orientation === "l" ? 210 : 297;
+
+                const pages = Array.from(pagesWrap.querySelectorAll(".a4"));
+                for (let i = 0; i < pages.length; i++) {
+                    const pageEl = pages[i];
+
+                    // export: sem arredondamento e sem sombra
+                    pageEl.style.borderRadius = "0";
+                    pageEl.style.boxShadow = "none";
+                    pageEl.style.overflow = "hidden";
+
+                    const canvas = await html2canvas(pageEl, {
+                        scale: 2,
+                        useCORS: true,
+                        backgroundColor: state.pdfBody || "#ffffff",
+                        windowWidth: 794,
+                        windowHeight: 1123
+                    });
+
+                    const imgData = canvas.toDataURL("image/jpeg", 0.92);
+
+                    if (i > 0) pdf.addPage();
+                    pdf.addImage(imgData, "JPEG", 0, 0, pageWmm, pageHmm);
+                }
+
+                const fname = `Proposta_${(state.clientName || "Cliente").replaceAll(" ", "_")}.pdf`;
+                pdf.save(fname);
+
+                document.body.removeChild(off);
+                toast("PDF salvo!");
+            } catch (e) {
+                console.error(e);
+                toast("Erro ao gerar PDF.");
+            }
+        });
+
+        // ========= Login =========
+        $("#btnLogin").addEventListener("click", () => {
+            const u = $("#loginUser").value.trim();
+            const p = $("#loginPass").value.trim();
+            if (!u || !p) { toast("Informe usuário e senha."); return; }
+
+            const found = USERS.find(x => x.username === u && x.password === p);
+            if (!found) { toast("Login inválido."); return; }
+
+            setSession({ username: found.username, role: found.role || "client", name: found.name || "" });
+            $("#loginPass").value = "";
+            show("app");
+            setTab("editor");
+            loadDraft();
+            toast("Bem-vindo!");
+        });
+
+        $("#btnLogout").addEventListener("click", () => {
+            clearSession();
+            show("login");
+            toast("Você saiu.");
+        });
+
+        // init
+        updateSessionUI();
+        const session = getSession();
+        if (session) {
+            show("app");
+            setTab("editor");
+            loadDraft();
+        } else {
+            show("login");
+            Object.assign(state, PRESETS.dark);
+            $("#fontTitle").value = state.fontTitle;
+            $("#fontBody").value = state.fontBody;
+            $("#pdfText").value = state.pdfText;
+            $("#pdfBg").value = state.pdfBg;
+            $("#pdfBody").value = state.pdfBody;
+            $("#pdfBlock").value = state.pdfBlock;
+            $("#pdfCard").value = state.pdfCard;
+            $("#pdfValid").value = state.pdfValid;
+            $("#titleSize").value = state.titleSize;
+            $("#roundness").value = state.roundness;
+            $("#density").value = state.density;
+            $("#antiGap").value = state.antiGap || "on";
+            $("#orientation").value = state.orientation;
+
+            $("#fillOn").checked = true;
+            $("#fillStyle").value = "auto";
+            $("#fillCta").value = "";
+
+            setPayInputsEnabled();
+            renderPagedPreview();
+        }
+    </script>
+</body>
+
+</html>
